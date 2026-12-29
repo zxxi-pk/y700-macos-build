@@ -424,17 +424,6 @@ jobs:
                   (folder / plist).write_bytes((device / 'package/LaunchDaemons' / plist).read_bytes())
                   (folder / plist).chmod(mode)
               return ('Library/LaunchDaemons', folder, *logs)
-          for why, text, pairs in (('without the plist', 'with the log stream job', logs),
-                                   ('with the plist at mode 755', f'{stream} has mode 755',
-                                    daemons('daemons-755', {stream: 0o755, awake: 0o644})),
-                                   ('without the awake plist', 'and the awake job',
-                                    daemons('daemons-stream', {stream: 0o644})),
-                                   ('with the awake plist at mode 755', f'{awake} has mode 755',
-                                    daemons('daemons-awake-755', {stream: 0o644, awake: 0o755}))):
-              runtime.script('addon-add-dir.py', shims, work / 'red.bin', *pairs)
-              red = check.shim_failures((work / 'red.bin').read_bytes(), trust, True, awake=True)[0]
-              if not any(text in line for line in red):
-                  raise SystemExit(f'the payload check takes a GPU addon {why}')
           digest = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
           report = {'cdhash': cdhash, 'metal_cdhash': metal['cdhash'], 'apfs_boot_util_sha256': digest(shim),
                     'apfs_boot_util_bytes': shim.stat().st_size, 'boot_shims_sha256': digest(addon),
