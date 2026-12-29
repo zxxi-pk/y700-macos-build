@@ -518,6 +518,37 @@ jobs:
           install -d device/drivers/Ath12kWifi/deps
           cp meta/.github/cache/wpa_supplicant-2.12.tar.gz device/drivers/Ath12kWifi/deps/wpa_supplicant-2.12.tar.gz
           echo "08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6  device/drivers/Ath12kWifi/deps/wpa_supplicant-2.12.tar.gz" | shasum -a 256 -c
+      - name: firmware caches and build
+        env:
+          CLANG_BIN: /opt/homebrew/opt/llvm/bin
+          TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TOUCH_FW_AGE_KEY"
+          install -d device/.cache/firmware/dtb out/firmware
+          umask 077
+          printf '%s\n' "$TOUCH_FW_AGE_KEY" > "$RUNNER_TEMP/touch-fw.agekey"
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/xbl_config_a meta/.github/firmware/xbl_config_a.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/dtb/006.dtb meta/.github/firmware/006.dtb.age
+          rm -f "$RUNNER_TEMP/touch-fw.agekey"
+          echo "069b18f2f34da7b81ca95a3459add999d6f6a22e670b0ba2380fdcd27cf9869b  device/.cache/firmware/dtb/006.dtb" | shasum -a 256 -c
+          export PATH="$CLANG_BIN:$PATH"
+          test -x "$CLANG_BIN/clang"
+          test -x "$CLANG_BIN/lld-link"
+          test -x "$CLANG_BIN/llvm-lib"
+          test -x "$CLANG_BIN/llvm-rc"
+          test -x "$CLANG_BIN/llvm-objcopy"
+          test -x "$CLANG_BIN/llvm-nm"
+          commit=$(python3 -c 'import tomllib; print(tomllib.load(open("device/upstream.toml", "rb"))["uefi"]["commit"])')
+          git clone --filter=blob:none https://github.com/UniXNU/uefi-sheng.git uefi-sheng
+          git -C uefi-sheng checkout "$commit"
+          git -C uefi-sheng submodule update --init --recursive --depth 1 || git -C uefi-sheng submodule update --init --recursive
+          ucommit=$(python3 -c 'import tomllib; print(tomllib.load(open("device/upstream.toml", "rb"))["unixnu"]["commit"])')
+          git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git UniXNU-fw
+          git -C UniXNU-fw checkout "$ucommit"
+          git -C UniXNU-fw submodule update --init --recursive --depth 1 || git -C UniXNU-fw submodule update --init --recursive
+          cp device/local.toml.example device/local.toml
+          python3 device/scripts/build-tb321fu-firmware.py --unixnu UniXNU-fw --uefi uefi-sheng --record out/firmware --revision "$(git -C device describe --always --dirty)"
       - name: kernel
         working-directory: UniXNU
         env:
@@ -560,6 +591,66 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
           path: UniXNU/out/tb321fu/*/*/logs/
+      - name: stage4 payload and boot image
+        env:
+          CLANG_BIN: /opt/homebrew/opt/llvm/bin
+          TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          W="$PWD"
+          T="$W/out/stage4"
+          U="$W/UniXNU"
+          install -d "$T"
+          umask 077
+          printf '%s\n' "$TOUCH_FW_AGE_KEY" > "$RUNNER_TEMP/touch-fw.agekey"
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/data.dbr.gz" meta/.github/cache/data.dbr.gz.age
+          rm -f "$RUNNER_TEMP/touch-fw.agekey"
+          gzip -dc "$T/data.dbr.gz" > "$T/data.dbr"
+          rm -f "$T/data.dbr.gz"
+          echo "163bce0d139d4a82c7834651b64547a2403e4d8ea4f28bf1ddc3d7f1ee9caab9  $T/data.dbr" | shasum -a 256 -c
+          python3 -c 'import secrets; print(f"{secrets.randbits(64):016x}")' > "$T/unique-chip-id"
+          chip=$(cat "$T/unique-chip-id")
+          export PATH="$W/meta/.github/tools:$CLANG_BIN:$PATH"
+          python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$W/out/kernel/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg autoreset=180 > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
+          cd "$U"
+          if ! UNIXNU_UNIQUE_CHIP_ID="$chip" ./unixnu build payload -D "$W/device" --os "$OS_PROFILE" --kernel "$T/kernel-probe.lzma" --trust-cache "$W/out/trustcache/trustcache.bin" --data-ramdisk "$T/data.dbr" --kernel-arg autoreset=180 > "$T/payload.log" 2>&1; then
+            sed "s/$chip/[withheld]/g" "$T/payload.log" | tail -80
+            exit 1
+          fi
+          work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
+          cp "$work/payload/payload.img" "$T/payload.img"
+          python3 "$W/device/scripts/check-tb321fu-payload.py" "$T/payload.img" --stage 4 --unique-chip-id-file "$T/unique-chip-id" --prepared "$T/kernel-probe.lzma.json" --kernel "$T/kernel-probe.lzma" --trust-cache "$W/out/trustcache/trustcache.bin" --data-ramdisk "$T/data.dbr" > "$T/check-payload.log" 2>&1 || { cat "$T/check-payload.log"; exit 1; }
+          cat "$T/check-payload.log"
+          cd "$W"
+          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot.img" > "$T/bootimg.log" 2>&1 || { cat "$T/bootimg.log"; exit 1; }
+          cat "$T/bootimg.log"
+          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -5
+          cd "$T"
+          age -r "$AGE_RECIPIENT" -o boot.img.age boot.img
+          age -r "$AGE_RECIPIENT" -o payload.img.age payload.img
+          age -r "$AGE_RECIPIENT" -o kernel-probe.lzma.age kernel-probe.lzma
+          age -r "$AGE_RECIPIENT" -o unique-chip-id.age unique-chip-id
+          rm -f unique-chip-id data.dbr payload.log prepare.log
+          shasum -a 256 boot.img.age payload.img.age kernel-probe.lzma.age unique-chip-id.age boot.json > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage4
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            out/stage4/boot.img.age
+            out/stage4/payload.img.age
+            out/stage4/kernel-probe.lzma.age
+            out/stage4/unique-chip-id.age
+            out/stage4/boot.json
+            out/stage4/SHA256SUMS
+            out/firmware/SILICIUM_UEFI.fd
+            out/firmware/firmware.json
+            out/firmware/fv-modules.json
+            out/firmware/fv-modules.txt
+            out/firmware/build-guard.json
+            out/firmware/memory-map.json
 
   seed:
     if: false
