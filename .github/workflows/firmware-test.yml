@@ -1,0 +1,73 @@
+name: firmware-test
+on:
+  push:
+    paths:
+      - .github/workflows/firmware-test.yml
+  workflow_dispatch:
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: PolCPP/unixnu-y700-gen3
+          ref: b4fa66decd95e202df6f76dce7b83d231f4b56b6
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: meta
+          persist-credentials: false
+      - name: deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y age build-essential python3-pip uuid-dev nasm clang lld llvm dtc
+          mkdir -p "$RUNNER_TEMP/clangbin"
+          for t in clang lld-link llvm-rc llvm-objcopy llvm-nm; do
+            p=$(command -v "$t" || true)
+            if [ -z "$p" ]; then p=$(ls /usr/bin/${t}-* /usr/lib/llvm-*/bin/${t} 2>/dev/null | sort -V | tail -1 || true); fi
+            if [ -z "$p" ]; then echo "missing tool $t"; ls /usr/lib/llvm-*/bin | head -50; exit 1; fi
+            ln -sf "$p" "$RUNNER_TEMP/clangbin/$t"
+          done
+          p=$(command -v llvm-lib || true)
+          if [ -z "$p" ]; then p=$(ls /usr/bin/llvm-lib-* /usr/lib/llvm-*/bin/llvm-lib 2>/dev/null | sort -V | tail -1 || true); fi
+          if [ -z "$p" ]; then p=$(command -v llvm-ar || ls /usr/bin/llvm-ar-* /usr/lib/llvm-*/bin/llvm-ar 2>/dev/null | sort -V | tail -1); fi
+          ln -sf "$p" "$RUNNER_TEMP/clangbin/llvm-lib"
+          ls -l "$RUNNER_TEMP/clangbin"
+          "$RUNNER_TEMP/clangbin/clang" --version | head -1
+          echo "CLANG_BIN=$RUNNER_TEMP/clangbin" >> "$GITHUB_ENV"
+      - name: sources
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c "import tomllib; print(tomllib.load(open(\"device/upstream.toml\", \"rb\"))[\"uefi\"][\"commit\"])")
+          git clone --filter=blob:none https://github.com/UniXNU/uefi-sheng.git uefi-sheng
+          git -C uefi-sheng checkout "$commit"
+          git -C uefi-sheng submodule update --init --recursive --depth 1 || git -C uefi-sheng submodule update --init --recursive
+          ucommit=$(python3 -c "import tomllib; print(tomllib.load(open(\"device/upstream.toml\", \"rb\"))[\"unixnu\"][\"commit\"])")
+          git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git UniXNU-fw
+          git -C UniXNU-fw checkout "$ucommit"
+          git -C UniXNU-fw submodule update --init --recursive --depth 1 || git -C UniXNU-fw submodule update --init --recursive
+          python3 -m pip install --break-system-packages -r uefi-sheng/pip-requirements.txt
+      - name: firmware caches and build
+        env:
+          TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TOUCH_FW_AGE_KEY"
+          install -d device/.cache/firmware/dtb out/firmware
+          umask 077
+          printf "%s\n" "$TOUCH_FW_AGE_KEY" > "$RUNNER_TEMP/touch-fw.agekey"
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/xbl_config_a meta/.github/firmware/xbl_config_a.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/dtb/006.dtb meta/.github/firmware/006.dtb.age
+          rm -f "$RUNNER_TEMP/touch-fw.agekey"
+          echo "069b18f2f34da7b81ca95a3459add999d6f6a22e670b0ba2380fdcd27cf9869b  device/.cache/firmware/dtb/006.dtb" | shasum -a 256 -c
+          export PATH="$CLANG_BIN:$PATH"
+          cp device/local.toml.example device/local.toml
+          python3 device/scripts/build-tb321fu-firmware.py --unixnu UniXNU-fw --uefi uefi-sheng --record out/firmware --revision "$(git -C device describe --always --dirty)"
+      - name: logs
+        if: always()
+        run: |
+          find UniXNU-fw/out -name "*.log" -maxdepth 6 -print -exec tail -n 60 {} \; 2>/dev/null || true
+          ls -l out/firmware 2>/dev/null || true
