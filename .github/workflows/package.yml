@@ -10,7 +10,7 @@ on:
       - .github/workflow-trigger
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: package-${{ github.ref }}
@@ -505,17 +505,6 @@ jobs:
           if-no-files-found: ignore
           path: UniXNU/out/tb321fu/*/*/logs/
 
-      - name: Publish encrypted artifacts (kernel)
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_ID}-${GITHUB_JOB}"
-          mkdir -p release/kernel
-          cp out/trustcache/*.age out/kernel/*.age out/kernel/SHA256SUMS release/kernel/
-          gh release create "$tag" release/kernel/* --title "$tag" --notes "Encrypted TB321FU build artifacts" || gh release upload "$tag" release/kernel/* --clobber
-
   seed:
     runs-on: macos-26
     timeout-minutes: 120
@@ -763,14 +752,3 @@ jobs:
             out/launchd/launchd-plists.json.age
             out/launchd/launchd-extra.tar.age
             out/launchd/SHA256SUMS
-      - name: Publish encrypted artifacts (seed)
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_ID}-${GITHUB_JOB}"
-          mkdir -p release/seed
-          cp out/data-seed/*.age out/data-seed/SHA256SUMS out/launchd/*.age out/launchd/SHA256SUMS release/seed/
-          gh release create "$tag" release/seed/* --title "$tag" --notes "Encrypted TB321FU build artifacts" || gh release upload "$tag" release/seed/* --clobber
-

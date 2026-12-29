@@ -19,7 +19,7 @@ on:
       - .github/workflow-trigger
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: userdata-${{ github.ref }}
@@ -163,14 +163,3 @@ jobs:
           path: |
             out/userdata/userdata-root.img.age
             out/userdata/userdata-root.json
-      - name: Publish encrypted artifacts (userdata)
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_ID}-${GITHUB_JOB}"
-          mkdir -p release/userdata
-          cp out/userdata/*.age out/userdata/userdata-root.json out/userdata/SHA256SUMS release/userdata/
-          gh release create "$tag" release/userdata/* --title "$tag" --notes "Encrypted TB321FU build artifacts" || gh release upload "$tag" release/userdata/* --clobber
-
