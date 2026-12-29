@@ -497,6 +497,12 @@ jobs:
             out/trustcache/SHA256SUMS
       - name: sensor registry header
         run: python3 device/scripts/stage-tb321fu-sensor-reg.py
+      - name: wifi supplicant cache
+        run: |
+          set -euo pipefail
+          install -d device/drivers/Ath12kWifi/deps
+          cp meta/.github/cache/wpa_supplicant-2.12.tar.gz device/drivers/Ath12kWifi/deps/wpa_supplicant-2.12.tar.gz
+          echo "08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6  device/drivers/Ath12kWifi/deps/wpa_supplicant-2.12.tar.gz" | shasum -a 256 -c
       - name: kernel
         working-directory: UniXNU
         env:
