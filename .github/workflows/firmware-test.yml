@@ -65,7 +65,7 @@ jobs:
           echo "069b18f2f34da7b81ca95a3459add999d6f6a22e670b0ba2380fdcd27cf9869b  device/.cache/firmware/dtb/006.dtb" | shasum -a 256 -c
           export PATH="$CLANG_BIN:$PATH"
           cp device/local.toml.example device/local.toml
-          python3 device/scripts/build-tb321fu-firmware.py --unixnu UniXNU-fw --uefi uefi-sheng --record out/firmware --revision "$(git -C device describe --always --dirty)"
+          python3 device/scripts/build-tb321fu-firmware.py --unixnu "$PWD/UniXNU-fw" --uefi "$PWD/uefi-sheng" --record "$PWD/out/firmware" --revision "$(git -C device describe --always --dirty)"
       - name: logs
         if: always()
         run: |
