@@ -547,6 +547,7 @@ jobs:
           path: UniXNU/out/tb321fu/*/*/logs/
 
   seed:
+    if: false
     runs-on: macos-26
     timeout-minutes: 120
     steps:
