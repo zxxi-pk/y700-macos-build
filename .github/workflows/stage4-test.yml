@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y age build-essential python3-pip uuid-dev nasm clang lld llvm device-tree-compiler
+          sudo apt-get install -y age build-essential python3-pip uuid-dev nasm clang lld llvm device-tree-compiler mtools
           mkdir -p "$RUNNER_TEMP/clangbin"
           for t in clang lld-link llvm-rc llvm-objcopy llvm-nm; do
             p=$(command -v "$t" || true)
