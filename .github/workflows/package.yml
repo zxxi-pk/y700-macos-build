@@ -34,6 +34,10 @@ jobs:
           ref: b4fa66decd95e202df6f76dce7b83d231f4b56b6
           path: device
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: meta
+          persist-credentials: false
       - name: UniXNU
         run: |
           set -euo pipefail
@@ -87,6 +91,29 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/age/age" --version
+      - name: tablet touch firmware
+        env:
+          TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TOUCH_FW_AGE_KEY"
+          install -d device/.cache/firmware/novatek
+          umask 077
+          printf '%s\n' "$TOUCH_FW_AGE_KEY" > "$RUNNER_TEMP/touch-fw.agekey"
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/novatek/novatek_ts_csot_fw.bin meta/.github/firmware/novatek_ts_csot_fw.bin.age
+          rm -f "$RUNNER_TEMP/touch-fw.agekey"
+          echo "25618d5c50935b0b76bb13337628511cee795a8ca24c3c836684975f29fb7ae7  device/.cache/firmware/novatek/novatek_ts_csot_fw.bin" | shasum -a 256 -c
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('device/scripts/build-tb321fu-legacy-display.py')
+          s = p.read_text()
+          old = 'd668c0cdc69dccb007db8eab4a70ff003fb0e400284760731edd5b737203f5d5'
+          new = '25618d5c50935b0b76bb13337628511cee795a8ca24c3c836684975f29fb7ae7'
+          if old in s:
+              p.write_text(s.replace(old, new))
+          elif new not in s:
+              raise SystemExit('touch firmware pin not found')
+          PY
       - name: sources
         working-directory: UniXNU
         env:
