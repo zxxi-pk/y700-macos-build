@@ -129,6 +129,8 @@ jobs:
           git -C UniXNU/kits/XnuPrelink fetch --unshallow origin || true
           git -C UniXNU/kits/XnuPrelink fetch origin
           git -C UniXNU/kits/XnuPrelink checkout 0ac4483f0ae82dda136c6fb831e43ddeb7924c30
+          printf "\n# tb321fu build: keep updated fileset layout\n" >> UniXNU/kits/XnuPrelink/fileset_layout.py
+          git -C UniXNU/kits/XnuPrelink diff --stat
           while IFS= read -r d; do
             if [ -L "$d" ]; then
               continue
