@@ -123,6 +123,19 @@ jobs:
           ./unixnu defconfig tb321fu_macos_defconfig -D ../device --os "$OS_PROFILE"
           ./unixnu fetch -D ../device --os "$OS_PROFILE"
           ./unixnu fetch ShengUfsPort -D ../device --os "$OS_PROFILE"
+      - name: XnuPrelink layout update
+        run: |
+          set -euo pipefail
+          git -C UniXNU/kits/XnuPrelink fetch --unshallow origin || true
+          git -C UniXNU/kits/XnuPrelink fetch origin
+          git -C UniXNU/kits/XnuPrelink checkout 0ac4483f0ae82dda136c6fb831e43ddeb7924c30
+          while IFS= read -r d; do
+            if [ -L "$d" ]; then
+              continue
+            fi
+            cp -a UniXNU/kits/XnuPrelink/. "$d"/
+          done < <(find UniXNU/out -path '*/tree/kits/XnuPrelink' -print 2>/dev/null || true)
+          git -C UniXNU/kits/XnuPrelink rev-parse HEAD
       - name: NativeMetal
         run: |
           set -euo pipefail
