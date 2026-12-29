@@ -37,7 +37,7 @@ jobs:
           ln -sf "$p" "$RUNNER_TEMP/clangbin/llvm-lib"
           ls -l "$RUNNER_TEMP/clangbin"
           "$RUNNER_TEMP/clangbin/clang" --version | head -1
-          echo "CLANG_BIN=$RUNNER_TEMP/clangbin" >> "$GITHUB_ENV"
+          echo "CLANG_BIN=$RUNNER_TEMP/clangbin/" >> "$GITHUB_ENV"
       - name: sources
         run: |
           set -euo pipefail
