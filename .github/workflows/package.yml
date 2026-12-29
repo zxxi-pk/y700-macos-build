@@ -393,8 +393,14 @@ jobs:
           work = out / 'shims'
           work.mkdir()
           addon, device = out / 'boot-shims.bin', Path(sys.argv[2]).resolve().parents[1]
+          import shutil
           shims, logs = runtime.build_boot_shims(work), ('logstream', device / 'package/logstream')
-          runtime.script('addon-add-dir.py', shims, addon, 'Library/LaunchDaemons', device / 'package/LaunchDaemons',
+          daemons = work / 'LaunchDaemons'
+          daemons.mkdir()
+          for plist_name in ('org.unixnu.tb321fu.awake.plist', 'org.unixnu.tb321fu.growdata.plist',
+                             'org.unixnu.tb321fu.webcam.plist', 'org.unixnu.tb321fu.logstream.plist'):
+              shutil.copy2(device / 'package/LaunchDaemons' / plist_name, daemons / plist_name)
+          runtime.script('addon-add-dir.py', shims, addon, 'Library/LaunchDaemons', daemons,
                          *logs)
           shim = work / 'boot-shims/bootshim/apfs_boot_util'
           cdhash = runtime.verified_cdhash(shim)
