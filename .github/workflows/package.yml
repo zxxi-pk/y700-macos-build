@@ -457,6 +457,8 @@ jobs:
             out/trustcache/metal-bundle.tar.age
             out/trustcache/metal-bundle.json.age
             out/trustcache/SHA256SUMS
+      - name: sensor registry header
+        run: python3 device/scripts/stage-tb321fu-sensor-reg.py
       - name: kernel
         working-directory: UniXNU
         env:
