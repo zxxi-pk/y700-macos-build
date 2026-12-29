@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: PolCPP/unixnu-y700-gen3
-          ref: 265d634c6de8aa8bb0a8d532add8c2372806d8cd
+          ref: b4fa66decd95e202df6f76dce7b83d231f4b56b6
           path: device
           persist-credentials: false
       - name: UniXNU

@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: PolCPP/unixnu-y700-gen3
-          ref: 265d634c6de8aa8bb0a8d532add8c2372806d8cd
+          ref: b4fa66decd95e202df6f76dce7b83d231f4b56b6
           path: device
           persist-credentials: false
       - name: UniXNU
@@ -41,24 +41,35 @@ jobs:
           git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git UniXNU
           git -C UniXNU checkout "$commit"
           git -C UniXNU submodule update --init --recursive --depth 1
-      - name: GopFramebuffer
+      - name: manual patches (submodules, Adreno740, UniXNU)
         run: |
           set -euo pipefail
-          for patch in device/patches/gopframebuffer/*.patch; do
-            git -C UniXNU/drivers/GopFramebuffer apply --check "$GITHUB_WORKSPACE/$patch"
-            git -C UniXNU/drivers/GopFramebuffer apply "$GITHUB_WORKSPACE/$patch"
+          cd UniXNU
+          D="$GITHUB_WORKSPACE/device"
+          git -C drivers/AppleKeyStoreState fetch --unshallow origin || git -C drivers/AppleKeyStoreState fetch origin || true
+          git -C drivers/AppleKeyStoreState checkout 2051df32
+          for n in GopFramebuffer ArmCpu ArmDTPlatform AppleKeyStoreState; do
+            git -C "drivers/$n" apply --check "$D/patches/submodules/$n.patch"
+            git -C "drivers/$n" apply "$D/patches/submodules/$n.patch"
+            echo "applied submodules/$n.patch"
+            git -C "drivers/$n" diff --stat
+          done
+          if [ ! -d drivers/Adreno740 ]; then
+            commit=$(git ls-tree HEAD drivers/Adreno740 | awk '{print $3}')
+            git clone https://github.com/UniXNU/Adreno740.git drivers/Adreno740
+            git -C drivers/Adreno740 checkout "$commit"
+          fi
+          for patch in "$D"/patches/adreno740/*.patch; do
+            git -C drivers/Adreno740 apply --check "$patch"
+            git -C drivers/Adreno740 apply "$patch"
             echo "applied $patch"
           done
-          git -C UniXNU/drivers/GopFramebuffer diff --stat
-      - name: ArmCpu
-        run: |
-          set -euo pipefail
-          for patch in device/patches/armcpu/*.patch; do
-            git -C UniXNU/drivers/ArmCpu apply --check "$GITHUB_WORKSPACE/$patch"
-            git -C UniXNU/drivers/ArmCpu apply "$GITHUB_WORKSPACE/$patch"
-            echo "applied $patch"
+          git -C drivers/Adreno740 diff --stat
+          for patch in usb-power-and-user-ports memory-9gib; do
+            git apply --check "$D/patches/unixnu/${patch}.patch"
+            git apply "$D/patches/unixnu/${patch}.patch"
+            echo "applied unixnu/${patch}.patch"
           done
-          git -C UniXNU/drivers/ArmCpu diff --stat
       - name: tools
         run: |
           set -euo pipefail
@@ -509,7 +520,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: PolCPP/unixnu-y700-gen3
-          ref: 265d634c6de8aa8bb0a8d532add8c2372806d8cd
+          ref: b4fa66decd95e202df6f76dce7b83d231f4b56b6
           path: device
           persist-credentials: false
       - name: UniXNU
