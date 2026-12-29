@@ -444,7 +444,7 @@ jobs:
           cat ipsw-trustcache.bin.json
           for f in trustcache.bin ipsw-trustcache.bin.json boot-shims.bin boot-shims.json metal-bundle.tar \
             metal-bundle.json; do
-            age -R "$AGE_RECIPIENT" -o "$f.age" "$f"
+            age -r "$AGE_RECIPIENT" -o "$f.age" "$f"
           done
           shasum -a 256 trustcache.bin.age ipsw-trustcache.bin.json.age boot-shims.bin.age boot-shims.json.age \
             metal-bundle.tar.age metal-bundle.json.age > SHA256SUMS
@@ -480,7 +480,7 @@ jobs:
             | tee ../out/kernel/kernel-lzma.json
           cd ../out/kernel
           shasum -a 256 kernel.macho kernel.lzma kernel.json kernel-lzma.json root-policies.bin source-storage.json
-          for f in kernel.macho kernel.lzma kernel.json kernel-lzma.json root-policies.bin source-storage.json; do age -R "$AGE_RECIPIENT" -o "$f.age" "$f"; done
+          for f in kernel.macho kernel.lzma kernel.json kernel-lzma.json root-policies.bin source-storage.json; do age -r "$AGE_RECIPIENT" -o "$f.age" "$f"; done
           shasum -a 256 kernel.macho.age kernel.lzma.age kernel.json.age kernel-lzma.json.age root-policies.bin.age \
             source-storage.json.age > SHA256SUMS
           cat SHA256SUMS
@@ -629,7 +629,7 @@ jobs:
           PY
           shasum -a 256 data.dbr data-ram.dbr seed-check.json seed-check-ram.json system-tools.json
           for f in data.dbr data-ram.dbr seed-check.json seed-check-ram.json system-tools.json; do
-            age -R "$AGE_RECIPIENT" -o "$f.age" "$f"
+            age -r "$AGE_RECIPIENT" -o "$f.age" "$f"
           done
           shasum -a 256 data.dbr.age data-ram.dbr.age seed-check.json.age seed-check-ram.json.age system-tools.json.age > SHA256SUMS
           cat SHA256SUMS
@@ -738,7 +738,7 @@ jobs:
           cd "$out"
           shasum -a 256 launchd launchd-plists.json launchd-extra.tar
           for f in launchd launchd-plists.json launchd-extra.tar; do
-            age -R "$AGE_RECIPIENT" -o "$f.age" "$f"
+            age -r "$AGE_RECIPIENT" -o "$f.age" "$f"
           done
           shasum -a 256 launchd.age launchd-plists.json.age launchd-extra.tar.age > SHA256SUMS
           cat SHA256SUMS

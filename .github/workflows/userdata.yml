@@ -151,7 +151,7 @@ jobs:
           rm -rf "${GITHUB_WORKSPACE:?}/UniXNU/out/ipsw"
           df -h "$GITHUB_WORKSPACE"
           cd out/userdata
-          age -R "$AGE_RECIPIENT" -o userdata-root.img.age userdata-root.img
+          age -r "$AGE_RECIPIENT" -o userdata-root.img.age userdata-root.img
           ls -l userdata-root.img userdata-root.img.age
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.event_name == 'push' || inputs.upload
