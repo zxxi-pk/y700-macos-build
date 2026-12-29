@@ -92,6 +92,8 @@ jobs:
           age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/kernel.macho.gz" meta/.github/cache/kernel.macho.gz.age
           age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/trustcache.bin" meta/.github/cache/trustcache.bin.age
           age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/data.dbr.gz" meta/.github/cache/data.dbr.gz.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/root-policies.bin" meta/.github/cache/root-policies.bin.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/source-storage.json" meta/.github/cache/source-storage.json.age
           rm -f "$RUNNER_TEMP/touch-fw.agekey"
           gzip -dc "$T/kernel.macho.gz" > "$T/kernel.macho"
           gzip -dc "$T/data.dbr.gz" > "$T/data.dbr"
@@ -99,6 +101,8 @@ jobs:
           echo "fba33565ce67fd4e97b5dedc7396155b744015e615e9d26f7c35bb162d7e2a04  $T/kernel.macho" | sha256sum -c
           echo "2b3e336f7c587c1ecb96cf3a9c3e576344acffe1f395c2d852f7215372f2df7b  $T/trustcache.bin" | sha256sum -c
           echo "163bce0d139d4a82c7834651b64547a2403e4d8ea4f28bf1ddc3d7f1ee9caab9  $T/data.dbr" | sha256sum -c
+          echo "17dd6fb10c4bd126d45e43b43e969d44dad907f5dd4be5e8e63222526b7395d9  $T/root-policies.bin" | sha256sum -c
+          echo "5c3e8a2502a09eddb06b5f471096504d5a719083395ef8d8a376709e779d4e85  $T/source-storage.json" | sha256sum -c
           cd "$U"
           for patch in usb-power-and-user-ports memory-9gib; do
             git apply --check "../device/patches/unixnu/${patch}.patch"
@@ -108,6 +112,10 @@ jobs:
           export PATH="$W/out/stage4/bin:$W/meta/.github/tools:$CLANG_BIN:$PATH"
           python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$T/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg autoreset=180 > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
           cat "$T/prepare.log"
+          work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
+          mkdir -p "$work/tree/build/tb321fu-source-storage"
+          cp "$T/root-policies.bin" "$work/tree/build/tb321fu-source-storage/root-policies.bin"
+          cp "$T/source-storage.json" "$work/tree/build/tb321fu-source-storage/source-storage.json"
           python3 -c 'import secrets; print(f"{secrets.randbits(64):016x}")' > "$T/unique-chip-id"
           chip=$(cat "$T/unique-chip-id")
           if ! UNIXNU_UNIQUE_CHIP_ID="$chip" ./unixnu build payload -D "$W/device" --os "$OS_PROFILE" --kernel "$T/kernel-probe.lzma" --trust-cache "$T/trustcache.bin" --data-ramdisk "$T/data.dbr" --kernel-arg autoreset=180 > "$T/payload.log" 2>&1; then
@@ -115,7 +123,6 @@ jobs:
             exit 1
           fi
           tail -40 "$T/payload.log" | sed "s/$chip/[withheld]/g"
-          work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
           cp "$work/payload/payload.img" "$T/payload.img"
           cd "$W"
           python3 "$W/device/scripts/check-tb321fu-payload.py" "$T/payload.img" --stage 4 --unique-chip-id-file "$T/unique-chip-id" --prepared "$T/kernel-probe.lzma.json" --kernel "$T/kernel-probe.lzma" --trust-cache "$T/trustcache.bin" --data-ramdisk "$T/data.dbr" > "$T/check-payload.log" 2>&1 || { cat "$T/check-payload.log"; exit 1; }
