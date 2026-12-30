@@ -112,6 +112,7 @@ jobs:
             echo "applied unixnu/${patch}.patch"
           done
           export PATH="$W/out/stage4/bin:$W/meta/.github/tools:$CLANG_BIN:$PATH"
+          cd "$W"
           python3 - <<'PATCH'
           from pathlib import Path
           p = Path("device/scripts/prepare-tb321fu-kernel.py")
@@ -126,6 +127,7 @@ jobs:
           s = s.replace(needle2, repl2)
           p.write_text(s)
           PATCH
+          cd "$U"
           python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$T/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg=-v --kernel-arg vc-text=1 --kernel-arg autoreset=180 --reset-delay 15 --reset-after arm_vm_init --in _arm_init > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
           cat "$T/prepare.log"
           work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
