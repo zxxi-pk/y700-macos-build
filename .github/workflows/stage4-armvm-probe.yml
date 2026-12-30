@@ -1,0 +1,207 @@
+name: stage4-armvm-probe
+on:
+  push:
+    paths:
+      - .github/workflows/stage4-debug.yml
+  workflow_dispatch:
+env:
+  OS_PROFILE: macos-27.3-26C5035r
+  AGE_RECIPIENT: age1v7k90t0d4ldgkcg6aws4rdvsrcvjex4v8gm6r545l3l6aje3n4rsqmsd7n
+jobs:
+  stage4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: PolCPP/unixnu-y700-gen3
+          ref: b4fa66decd95e202df6f76dce7b83d231f4b56b6
+          path: device
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: meta
+          persist-credentials: false
+      - name: deps
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y age build-essential python3-pip uuid-dev nasm clang lld llvm device-tree-compiler mtools
+          mkdir -p "$RUNNER_TEMP/clangbin"
+          for t in clang lld-link llvm-rc llvm-objcopy llvm-nm; do
+            p=$(command -v "$t" || true)
+            if [ -z "$p" ]; then p=$(ls /usr/bin/${t}-* /usr/lib/llvm-*/bin/${t} 2>/dev/null | sort -V | tail -1 || true); fi
+            if [ -z "$p" ]; then echo "missing tool $t"; ls /usr/lib/llvm-*/bin | head -50; exit 1; fi
+            ln -sf "$p" "$RUNNER_TEMP/clangbin/$t"
+          done
+          p=$(command -v llvm-lib || true)
+          if [ -z "$p" ]; then p=$(ls /usr/bin/llvm-lib-* /usr/lib/llvm-*/bin/llvm-lib 2>/dev/null | sort -V | tail -1 || true); fi
+          if [ -z "$p" ]; then p=$(command -v llvm-ar || ls /usr/bin/llvm-ar-* /usr/lib/llvm-*/bin/llvm-ar 2>/dev/null | sort -V | tail -1); fi
+          ln -sf "$p" "$RUNNER_TEMP/clangbin/llvm-lib"
+          ls -l "$RUNNER_TEMP/clangbin"
+          echo "CLANG_BIN=$RUNNER_TEMP/clangbin/" >> "$GITHUB_ENV"
+      - name: sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c "import tomllib; print(tomllib.load(open(\"device/upstream.toml\", \"rb\"))[\"uefi\"][\"commit\"])")
+          git clone --filter=blob:none https://github.com/UniXNU/uefi-sheng.git uefi-sheng
+          git -C uefi-sheng checkout "$commit"
+          git -C uefi-sheng submodule update --init --recursive --depth 1 || git -C uefi-sheng submodule update --init --recursive
+          ucommit=$(python3 -c "import tomllib; print(tomllib.load(open(\"device/upstream.toml\", \"rb\"))[\"unixnu\"][\"commit\"])")
+          git clone --filter=blob:none https://github.com/UniXNU/UniXNU.git UniXNU
+          git -C UniXNU checkout "$ucommit"
+          git -C UniXNU submodule update --init --recursive --depth 1 || git -C UniXNU submodule update --init --recursive
+          python3 -m pip install --break-system-packages -r uefi-sheng/pip-requirements.txt
+          python3 - <<'PY'
+          import re, tomllib
+          from pathlib import Path
+          u = tomllib.load(open('device/upstream.toml', 'rb'))['unixnu']['commit']
+          p = Path('device/.github/workflows/porting-record.yml')
+          p.write_text(re.sub(r'porting-record\.yml@[0-9a-f]{40}', f'porting-record.yml@{u}', p.read_text()))
+          print('porting-record pin:', u)
+          PY
+          cp device/local.toml.example device/local.toml
+      - name: firmware build
+        env:
+          TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TOUCH_FW_AGE_KEY"
+          install -d device/.cache/firmware/dtb out/firmware
+          umask 077
+          printf "%s\n" "$TOUCH_FW_AGE_KEY" > "$RUNNER_TEMP/touch-fw.agekey"
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/xbl_config_a meta/.github/firmware/xbl_config_a.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/dtb/006.dtb meta/.github/firmware/006.dtb.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o device/.cache/firmware/dtb/006-slot-a.dtb meta/.github/firmware/006-slot-a.dtb.age
+          rm -f "$RUNNER_TEMP/touch-fw.agekey"
+          echo "069b18f2f34da7b81ca95a3459add999d6f6a22e670b0ba2380fdcd27cf9869b  device/.cache/firmware/dtb/006.dtb" | sha256sum -c
+          echo "5a371e2f7bf02524113457ff42f134798f1390da880f44632278ab7c1d66bf5b  device/.cache/firmware/dtb/006-slot-a.dtb" | sha256sum -c
+          export PATH="$CLANG_BIN:$PATH"
+          python3 device/scripts/build-tb321fu-firmware.py --unixnu "$PWD/UniXNU" --uefi "$PWD/uefi-sheng" --record "$PWD/out/firmware" --revision "$(git -C device describe --always --dirty)"
+      - name: stage4 payload and boot image
+        env:
+          TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
+        run: |
+          set -euo pipefail
+          W="$PWD"
+          T="$W/out/stage4"
+          U="$W/UniXNU"
+          install -d "$T" "$T/bin"
+          umask 077
+          printf "%s\n" "$TOUCH_FW_AGE_KEY" > "$RUNNER_TEMP/touch-fw.agekey"
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/kernel.macho.gz" meta/.github/cache/kernel.macho.gz.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/trustcache.bin" meta/.github/cache/trustcache.bin.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/data.dbr.gz" meta/.github/cache/data.dbr.gz.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/root-policies.bin" meta/.github/cache/root-policies.bin.age
+          age -d -i "$RUNNER_TEMP/touch-fw.agekey" -o "$T/source-storage.json" meta/.github/cache/source-storage.json.age
+          rm -f "$RUNNER_TEMP/touch-fw.agekey"
+          gzip -dc "$T/kernel.macho.gz" > "$T/kernel.macho"
+          gzip -dc "$T/data.dbr.gz" > "$T/data.dbr"
+          rm -f "$T/kernel.macho.gz" "$T/data.dbr.gz"
+          echo "fba33565ce67fd4e97b5dedc7396155b744015e615e9d26f7c35bb162d7e2a04  $T/kernel.macho" | sha256sum -c
+          echo "2b3e336f7c587c1ecb96cf3a9c3e576344acffe1f395c2d852f7215372f2df7b  $T/trustcache.bin" | sha256sum -c
+          echo "163bce0d139d4a82c7834651b64547a2403e4d8ea4f28bf1ddc3d7f1ee9caab9  $T/data.dbr" | sha256sum -c
+          echo "17dd6fb10c4bd126d45e43b43e969d44dad907f5dd4be5e8e63222526b7395d9  $T/root-policies.bin" | sha256sum -c
+          echo "5c3e8a2502a09eddb06b5f471096504d5a719083395ef8d8a376709e779d4e85  $T/source-storage.json" | sha256sum -c
+          cd "$U"
+          for patch in usb-power-and-user-ports memory-9gib; do
+            git apply --check "../device/patches/unixnu/${patch}.patch"
+            git apply "../device/patches/unixnu/${patch}.patch"
+            echo "applied unixnu/${patch}.patch"
+          done
+          export PATH="$W/out/stage4/bin:$W/meta/.github/tools:$CLANG_BIN:$PATH"
+          python3 - <<'PATCH'
+from pathlib import Path
+p = Path("device/scripts/prepare-tb321fu-kernel.py")
+s = p.read_text()
+needle = "    parser.add_argument('--reset-delay', type=reset_delay, help='a PSCI reset this many seconds after the MMU is on; none without it')"
+assert s.count(needle) == 1
+insert = "    parser.add_argument('--reset-after', help='probe after this call')\n    parser.add_argument('--in', dest='probe_function', default='_arm_init', help='function making the call')\n"
+s = s.replace(needle, insert + needle)
+needle2 = "    options = ['--reset-delay', str(args.reset_delay)] if args.reset_delay else ['--no-reset']"
+assert s.count(needle2) == 1
+repl2 = "    options = ['--reset-after', args.reset_after, '--in', args.probe_function, '--reset-delay', str(args.reset_delay or 15)] if args.reset_after else (['--reset-delay', str(args.reset_delay)] if args.reset_delay else ['--no-reset'])"
+s = s.replace(needle2, repl2)
+p.write_text(s)
+PATCH
+          python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$T/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg=-v --kernel-arg vc-text=1 --kernel-arg autoreset=180 --reset-delay 15 --reset-after arm_vm_init --in _arm_init > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
+          cat "$T/prepare.log"
+          work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
+          mkdir -p "$work/tree/build/tb321fu-source-storage"
+          cp "$T/root-policies.bin" "$work/tree/build/tb321fu-source-storage/root-policies.bin"
+          cp "$T/source-storage.json" "$work/tree/build/tb321fu-source-storage/source-storage.json"
+          python3 -c 'import secrets; print(f"{secrets.randbits(64):016x}")' > "$T/unique-chip-id"
+          chip=$(cat "$T/unique-chip-id")
+          if ! UNIXNU_UNIQUE_CHIP_ID="$chip" ./unixnu build payload -D "$W/device" --os "$OS_PROFILE" --kernel "$T/kernel-probe.lzma" --trust-cache "$T/trustcache.bin" --data-ramdisk "$T/data.dbr" --kernel-arg=-v --kernel-arg vc-text=1 --kernel-arg autoreset=180 > "$T/payload.log" 2>&1; then
+            sed "s/$chip/[withheld]/g" "$T/payload.log" | tail -120
+            exit 1
+          fi
+          tail -40 "$T/payload.log" | sed "s/$chip/[withheld]/g"
+          cp "$work/payload/payload.img" "$T/payload.img"
+          cd "$W"
+          mkdir -p "$T/bin"
+          printf '#!/bin/sh\nexec python3 "%s" "$@"\n' "$W/meta/.github/tools/mkbootimg" > "$T/bin/mkbootimg"
+          printf '#!/bin/sh\nexec python3 "%s" "$@"\n' "$W/meta/.github/tools/avbtool" > "$T/bin/avbtool"
+          chmod +x "$T/bin/mkbootimg" "$T/bin/avbtool"
+          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot.img" > "$T/bootimg.log" 2>&1 || { cat "$T/bootimg.log"; exit 1; }
+          cat "$T/bootimg.log"
+          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -8
+          mv "$T/boot.img" "$T/boot-debug.img"
+          mv "$T/boot.json" "$T/boot-debug.json"
+          cp "$W/device/board.toml" "$T/board.toml.bak"
+          python3 - <<"PY"
+          from pathlib import Path
+          p = Path("device/board.toml")
+          s = p.read_text()
+          old = "069b18f2f34da7b81ca95a3459add999d6f6a22e670b0ba2380fdcd27cf9869b"
+          new = "5a371e2f7bf02524113457ff42f134798f1390da880f44632278ab7c1d66bf5b"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          PY
+          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006-slot-a.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot.img" > "$T/bootimg-slota.log" 2>&1 || { cp "$T/board.toml.bak" "$W/device/board.toml"; cat "$T/bootimg-slota.log"; exit 1; }
+          cp "$T/board.toml.bak" "$W/device/board.toml"
+          cat "$T/bootimg-slota.log"
+          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -8
+          mv "$T/boot.img" "$T/boot-debug-slota.img"
+          mv "$T/boot.json" "$T/boot-debug-slota.json"
+          cd "$T"
+          age -r "$AGE_RECIPIENT" -o boot-debug.img.age boot-debug.img
+          age -r "$AGE_RECIPIENT" -o boot-debug-slota.img.age boot-debug-slota.img
+          age -r "$AGE_RECIPIENT" -o payload.img.age payload.img
+          age -r "$AGE_RECIPIENT" -o kernel-probe.lzma.age kernel-probe.lzma
+          age -r "$AGE_RECIPIENT" -o unique-chip-id.age unique-chip-id
+          rm -f unique-chip-id data.dbr payload.log prepare.log kernel.macho payload.img kernel-probe.lzma boot-debug.img boot-debug-slota.img board.toml.bak
+          sha256sum boot-debug.img.age boot-debug-slota.img.age payload.img.age kernel-probe.lzma.age unique-chip-id.age boot-debug.json boot-debug-slota.json > SHA256SUMS
+          cat SHA256SUMS
+      - name: logs
+        if: always()
+        run: |
+          find out/stage4 -maxdepth 1 -type f -printf "%s %p\n" 2>/dev/null | sort || true
+          for f in out/stage4/*.log out/firmware/*.log; do
+            if [ -f "$f" ]; then echo "==== $f"; tail -n 80 "$f"; fi
+          done
+          ls -l out/firmware 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: stage4-armvm-probe
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            out/stage4/boot-debug.img.age
+            out/stage4/boot-debug-slota.img.age
+            out/stage4/payload.img.age
+            out/stage4/kernel-probe.lzma.age
+            out/stage4/unique-chip-id.age
+            out/stage4/boot-debug.json
+            out/stage4/boot-debug-slota.json
+            out/stage4/SHA256SUMS
+            out/firmware/SILICIUM_UEFI.fd
+            out/firmware/firmware.json
+            out/firmware/fv-modules.json
+            out/firmware/fv-modules.txt
+            out/firmware/build-guard.json
+            out/firmware/memory-map.json
+
