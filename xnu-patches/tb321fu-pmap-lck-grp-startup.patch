@@ -1,0 +1,38 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+index 19e7e67..70e19a0 100755
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -462,6 +462,21 @@ SECURITY_READ_ONLY_LATE(pmap_paddr_t) cpu_ttep = 0;                     /* set b
+ lck_grp_t pmap_lck_grp MARK_AS_PMAP_DATA;
+ lck_attr_t pmap_lck_rw_attr MARK_AS_PMAP_DATA;
+ 
++/*
++ * Initialize the pmap lock group in the LOCKS startup phase, while the kernel
++ * still runs on the bootstrap page tables.  Every other lock group is
++ * initialized in this phase through lck_grp_startup_init(); doing pmap_lck_grp
++ * later in pmap_bootstrap() is the first compact-ID allocation after
++ * arm_vm_init() switches to the KVA page tables.
++ */
++__startup_func
++static void
++pmap_lck_grp_startup_init(void)
++{
++	lck_grp_init(&pmap_lck_grp, "pmap", LCK_GRP_ATTR_NULL);
++}
++STARTUP(LOCKS, STARTUP_RANK_THIRD, pmap_lck_grp_startup_init);
++
+ #if DEVELOPMENT || DEBUG
+ int nx_enabled = 1;                                     /* enable no-execute protection */
+ int allow_data_exec  = 0;                               /* No apps may execute data */
+@@ -2245,7 +2260,10 @@ pmap_bootstrap(
+ {
+ 	vm_map_offset_t maxoffset;
+ 
+-	lck_grp_init(&pmap_lck_grp, "pmap", LCK_GRP_ATTR_NULL);
++	/*
++	 * pmap_lck_grp is initialized by pmap_lck_grp_startup_init() in the LOCKS
++	 * startup phase, before arm_vm_init() switches to the KVA page tables.
++	 */
+ 	lck_attr_setdefault(&pmap_lck_rw_attr);
+ 	pmap_lck_rw_attr.lck_attr_val |= LCK_ATTR_RW_NO_SLEEP;
+ 

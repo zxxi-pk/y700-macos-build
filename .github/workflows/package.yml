@@ -38,6 +38,12 @@ jobs:
         with:
           path: meta
           persist-credentials: false
+      - name: apply pmap lock-group startup fix to device patch series
+        run: |
+          set -euo pipefail
+          install -m 0644 meta/xnu-patches/tb321fu-pmap-lck-grp-startup.patch device/patches/xnu-12377/
+          printf "\ntb321fu-pmap-lck-grp-startup.patch\n" >> device/patches/xnu-12377/series
+          tail -5 device/patches/xnu-12377/series
       - name: UniXNU
         run: |
           set -euo pipefail
