@@ -15,29 +15,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pmap_before_attr
-            symbol: _lck_attr_setdefault
-            function: _pmap_bootstrap
+          - name: lck_before_ref
+            symbol: _os_ref_init_count_external
+            function: _lck_grp_init_flags
             occurrence: 1
             before: true
-          - name: pmap_after_attr
-            symbol: _lck_attr_setdefault
-            function: _pmap_bootstrap
+          - name: lck_before_strlcpy
+            symbol: _strlcpy
+            function: _lck_grp_init_flags
+            occurrence: 1
+            before: true
+          - name: lck_after_strlcpy
+            symbol: _strlcpy
+            function: _lck_grp_init_flags
             occurrence: 1
             before: false
-          - name: pmap_before_parse1
-            symbol: _PE_parse_boot_argn
-            function: _pmap_bootstrap
-            occurrence: 1
-            before: true
-          - name: pmap_before_lckrw
-            symbol: _lck_rw_init
-            function: _pmap_bootstrap
-            occurrence: 1
-            before: true
-          - name: pmap_before_dt
-            symbol: _SecureDTGetProperty
-            function: _pmap_bootstrap
+          - name: lck_before_compact
+            symbol: _compact_id_table_lock
+            function: _lck_grp_init_flags
             occurrence: 1
             before: true
     steps:
