@@ -112,7 +112,7 @@ jobs:
             echo "applied unixnu/${patch}.patch"
           done
           export PATH="$W/out/stage4/bin:$W/meta/.github/tools:$CLANG_BIN:$PATH"
-          python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$T/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg=-v --kernel-arg autoreset=180 > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
+          python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$T/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg=-v --kernel-arg vc-text=1 --kernel-arg autoreset=180 > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
           cat "$T/prepare.log"
           work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
           mkdir -p "$work/tree/build/tb321fu-source-storage"
@@ -120,7 +120,7 @@ jobs:
           cp "$T/source-storage.json" "$work/tree/build/tb321fu-source-storage/source-storage.json"
           python3 -c 'import secrets; print(f"{secrets.randbits(64):016x}")' > "$T/unique-chip-id"
           chip=$(cat "$T/unique-chip-id")
-          if ! UNIXNU_UNIQUE_CHIP_ID="$chip" ./unixnu build payload -D "$W/device" --os "$OS_PROFILE" --kernel "$T/kernel-probe.lzma" --trust-cache "$T/trustcache.bin" --data-ramdisk "$T/data.dbr" --kernel-arg=-v --kernel-arg autoreset=180 > "$T/payload.log" 2>&1; then
+          if ! UNIXNU_UNIQUE_CHIP_ID="$chip" ./unixnu build payload -D "$W/device" --os "$OS_PROFILE" --kernel "$T/kernel-probe.lzma" --trust-cache "$T/trustcache.bin" --data-ramdisk "$T/data.dbr" --kernel-arg=-v --kernel-arg vc-text=1 --kernel-arg autoreset=180 > "$T/payload.log" 2>&1; then
             sed "s/$chip/[withheld]/g" "$T/payload.log" | tail -120
             exit 1
           fi
