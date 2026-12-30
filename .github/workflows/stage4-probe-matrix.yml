@@ -15,25 +15,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: beforeauxkc
-            symbol: _arm_auxkc_init
+          - name: granular2
+            symbol: _arm_vm_page_granular_prot
+            function: _arm_vm_init
+            occurrence: 2
+            before: false
+          - name: granular3
+            symbol: _arm_vm_page_granular_prot
+            function: _arm_vm_init
+            occurrence: 3
+            before: false
+          - name: granular4
+            symbol: _arm_vm_page_granular_prot
+            function: _arm_vm_init
+            occurrence: 4
+            before: false
+          - name: beforebootstrap
+            symbol: _pmap_bootstrap
             function: _arm_vm_init
             occurrence: 1
             before: true
-          - name: pebase
-            symbol: _PE_set_kc_header_and_base
-            function: _arm_auxkc_init
-            occurrence: 1
-            before: false
-          - name: peget
-            symbol: _PE_get_kc_base_pointers
-            function: _arm_auxkc_init
-            occurrence: 1
-            before: false
-          - name: adjust
-            symbol: _kernel_collection_adjust_mh_addrs
-            function: _arm_auxkc_init
-            occurrence: 1
+          - name: pkv12
+            symbol: _phystokv
+            function: _arm_vm_init
+            occurrence: 12
             before: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
