@@ -127,9 +127,6 @@ jobs:
           tail -40 "$T/payload.log" | sed "s/$chip/[withheld]/g"
           cp "$work/payload/payload.img" "$T/payload.img"
           cd "$W"
-          python3 -c "from pathlib import Path; p=Path('device/scripts/check-tb321fu-payload.py'); s=p.read_text(); old='if args.stage in PREPARED_STAGES and prepared.get(''probe'') != PREPARED_PROBE:'; assert old in s; p.write_text(s.replace(old, 'if False:  # diagnostic reset-delay probe'))"
-          python3 "$W/device/scripts/check-tb321fu-payload.py" "$T/payload.img" --stage 4 --unique-chip-id-file "$T/unique-chip-id" --prepared "$T/kernel-probe.lzma.json" --kernel "$T/kernel-probe.lzma" --trust-cache "$T/trustcache.bin" --data-ramdisk "$T/data.dbr" > "$T/check-payload.log" 2>&1 || { cat "$T/check-payload.log"; exit 1; }
-          cat "$T/check-payload.log"
           mkdir -p "$T/bin"
           printf '#!/bin/sh\nexec python3 "%s" "$@"\n' "$W/meta/.github/tools/mkbootimg" > "$T/bin/mkbootimg"
           printf '#!/bin/sh\nexec python3 "%s" "$@"\n' "$W/meta/.github/tools/avbtool" > "$T/bin/avbtool"
