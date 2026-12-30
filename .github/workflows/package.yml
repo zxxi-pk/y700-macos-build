@@ -85,6 +85,18 @@ jobs:
           set -euo pipefail
           brew install dtc llvm lld cmake mtools glslang ninja
           brew list --versions dtc llvm lld cmake mtools glslang ninja
+          llvm_bin="$(brew --prefix llvm)/bin"
+          tools_dir="$RUNNER_TEMP/llvm-tools"
+          mkdir -p "$tools_dir"
+          for t in clang lld-link llvm-lib llvm-rc llvm-objcopy llvm-nm llvm-ar; do
+            p=""
+            for d in "$llvm_bin" "$(brew --prefix)/bin"; do
+              if [ -x "$d/$t" ]; then p="$d/$t"; break; fi
+            done
+            if [ -z "$p" ]; then echo "missing tool $t"; exit 1; fi
+            ln -sf "$p" "$tools_dir/$t"
+          done
+          ls -l "$tools_dir"
       - name: age
         env:
           AGE_VERSION: 1.4.0
@@ -526,7 +538,7 @@ jobs:
           echo "08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6  device/drivers/Ath12kWifi/deps/wpa_supplicant-2.12.tar.gz" | shasum -a 256 -c
       - name: firmware caches and build
         env:
-          CLANG_BIN: /opt/homebrew/opt/llvm/bin
+          CLANG_BIN: ${{ runner.temp }}/llvm-tools
           TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
         run: |
           set -euo pipefail
@@ -599,7 +611,7 @@ jobs:
           path: UniXNU/out/tb321fu/*/*/logs/
       - name: stage4 payload and boot image
         env:
-          CLANG_BIN: /opt/homebrew/opt/llvm/bin
+          CLANG_BIN: ${{ runner.temp }}/llvm-tools
           TOUCH_FW_AGE_KEY: ${{ secrets.TOUCH_FW_AGE_KEY }}
         run: |
           set -euo pipefail
