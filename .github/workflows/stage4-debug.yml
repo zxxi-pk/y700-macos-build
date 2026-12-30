@@ -133,9 +133,11 @@ jobs:
           printf '#!/bin/sh\nexec python3 "%s" "$@"\n' "$W/meta/.github/tools/mkbootimg" > "$T/bin/mkbootimg"
           printf '#!/bin/sh\nexec python3 "%s" "$@"\n' "$W/meta/.github/tools/avbtool" > "$T/bin/avbtool"
           chmod +x "$T/bin/mkbootimg" "$T/bin/avbtool"
-          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot-debug.img" > "$T/bootimg.log" 2>&1 || { cat "$T/bootimg.log"; exit 1; }
+          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot.img" > "$T/bootimg.log" 2>&1 || { cat "$T/bootimg.log"; exit 1; }
           cat "$T/bootimg.log"
-          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot-debug.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -8
+          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -8
+          mv "$T/boot.img" "$T/boot-debug.img"
+          mv "$T/boot.json" "$T/boot-debug.json"
           cp "$W/device/board.toml" "$T/board.toml.bak"
           python3 - <<"PY"
           from pathlib import Path
@@ -146,10 +148,12 @@ jobs:
           assert s.count(old) == 1
           p.write_text(s.replace(old, new))
           PY
-          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006-slot-a.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot-debug-slota.img" > "$T/bootimg-slota.log" 2>&1 || { cp "$T/board.toml.bak" "$W/device/board.toml"; cat "$T/bootimg-slota.log"; exit 1; }
+          python3 "$W/device/scripts/build-tb321fu-bootimg.py" --unixnu "$U" --uefi "$W/uefi-sheng" --firmware "$W/out/firmware" --dtb "$W/device/.cache/firmware/dtb/006-slot-a.dtb" --ramdisk "$T/payload.img" --avb-key "$W/meta/.github/tools/testkey_rsa4096.pem" --out "$T/boot.img" > "$T/bootimg-slota.log" 2>&1 || { cp "$T/board.toml.bak" "$W/device/board.toml"; cat "$T/bootimg-slota.log"; exit 1; }
           cp "$T/board.toml.bak" "$W/device/board.toml"
           cat "$T/bootimg-slota.log"
-          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot-debug-slota.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -8
+          python3 "$W/meta/.github/tools/avbtool" verify_image --image "$T/boot.img" --key "$W/meta/.github/tools/testkey_rsa4096.pem" | tail -8
+          mv "$T/boot.img" "$T/boot-debug-slota.img"
+          mv "$T/boot.json" "$T/boot-debug-slota.json"
           cd "$T"
           age -r "$AGE_RECIPIENT" -o boot-debug.img.age boot-debug.img
           age -r "$AGE_RECIPIENT" -o boot-debug-slota.img.age boot-debug-slota.img
