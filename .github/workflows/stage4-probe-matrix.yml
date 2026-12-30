@@ -15,21 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: ttalternate
-            symbol: _set_mmu_ttb_alternate
-            occurrence: 1
-          - name: ttb
-            symbol: _set_mmu_ttb
-            occurrence: 1
-          - name: usertcr
-            symbol: _pmap_apply_user_tcr
-            occurrence: 1
-          - name: auxkc
-            symbol: _arm_auxkc_init
-            occurrence: 1
-          - name: granular
-            symbol: _arm_vm_page_granular_prot
-            occurrence: 1
+          - name: phystokv9
+            symbol: _phystokv
+            occurrence: 9
+          - name: phystokv11
+            symbol: _phystokv
+            occurrence: 11
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
