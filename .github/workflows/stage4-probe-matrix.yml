@@ -15,41 +15,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pmap_parse1
-            symbol: _PE_parse_boot_argn
-            function: _pmap_bootstrap
-            occurrence: 1
-            before: false
-          - name: pmap_lckrw
-            symbol: _lck_rw_init
-            function: _pmap_bootstrap
-            occurrence: 1
-            before: false
-          - name: pmap_dt
-            symbol: _SecureDTGetProperty
-            function: _pmap_bootstrap
-            occurrence: 1
-            before: false
-          - name: pmap_predata
-            symbol: _pmap_data_bootstrap
+          - name: pmap_before_attr
+            symbol: _lck_attr_setdefault
             function: _pmap_bootstrap
             occurrence: 1
             before: true
-          - name: pmap_postdata
-            symbol: _pmap_data_bootstrap
+          - name: pmap_after_attr
+            symbol: _lck_attr_setdefault
             function: _pmap_bootstrap
             occurrence: 1
             before: false
-          - name: pmap_pkv1
-            symbol: _phystokv
+          - name: pmap_before_parse1
+            symbol: _PE_parse_boot_argn
             function: _pmap_bootstrap
             occurrence: 1
-            before: false
-          - name: pmap_bzero
-            symbol: _bzero
+            before: true
+          - name: pmap_before_lckrw
+            symbol: _lck_rw_init
             function: _pmap_bootstrap
             occurrence: 1
-            before: false
+            before: true
+          - name: pmap_before_dt
+            symbol: _SecureDTGetProperty
+            function: _pmap_bootstrap
+            occurrence: 1
+            before: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
