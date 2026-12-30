@@ -15,26 +15,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: early
-            symbol: _early_random
+          - name: ttalternate
+            symbol: _set_mmu_ttb_alternate
             occurrence: 1
-          - name: outside
-            symbol: _arm_vm_outside_add
-            occurrence: 2
-          - name: kvtophys
-            symbol: _kvtophys
+          - name: ttb
+            symbol: _set_mmu_ttb
             occurrence: 1
-          - name: pagesize
-            symbol: _vm_set_page_size
+          - name: usertcr
+            symbol: _pmap_apply_user_tcr
             occurrence: 1
-          - name: prot
-            symbol: _arm_vm_prot_init
+          - name: auxkc
+            symbol: _arm_auxkc_init
             occurrence: 1
-          - name: qsort
-            symbol: _qsort
-            occurrence: 1
-          - name: bootstrap
-            symbol: _pmap_bootstrap
+          - name: granular
+            symbol: _arm_vm_page_granular_prot
             occurrence: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
