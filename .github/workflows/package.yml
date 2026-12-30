@@ -566,7 +566,7 @@ jobs:
           git -C UniXNU-fw checkout "$ucommit"
           git -C UniXNU-fw submodule update --init --recursive --depth 1 || git -C UniXNU-fw submodule update --init --recursive
           cp device/local.toml.example device/local.toml
-          python3 device/scripts/build-tb321fu-firmware.py --unixnu UniXNU-fw --uefi uefi-sheng --record out/firmware --revision "$(git -C device describe --always --dirty)"
+          python3 device/scripts/build-tb321fu-firmware.py --unixnu "$PWD/UniXNU-fw" --uefi "$PWD/uefi-sheng" --record "$PWD/out/firmware" --revision "$(git -C device describe --always --dirty)"
       - name: kernel
         working-directory: UniXNU
         env:
