@@ -15,30 +15,40 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: granular2
-            symbol: _arm_vm_page_granular_prot
-            function: _arm_vm_init
-            occurrence: 2
+          - name: pmap_parse1
+            symbol: _PE_parse_boot_argn
+            function: _pmap_bootstrap
+            occurrence: 1
             before: false
-          - name: granular3
-            symbol: _arm_vm_page_granular_prot
-            function: _arm_vm_init
-            occurrence: 3
+          - name: pmap_lckrw
+            symbol: _lck_rw_init
+            function: _pmap_bootstrap
+            occurrence: 1
             before: false
-          - name: granular4
-            symbol: _arm_vm_page_granular_prot
-            function: _arm_vm_init
-            occurrence: 4
+          - name: pmap_dt
+            symbol: _SecureDTGetProperty
+            function: _pmap_bootstrap
+            occurrence: 1
             before: false
-          - name: beforebootstrap
-            symbol: _pmap_bootstrap
-            function: _arm_vm_init
+          - name: pmap_predata
+            symbol: _pmap_data_bootstrap
+            function: _pmap_bootstrap
             occurrence: 1
             before: true
-          - name: pkv12
+          - name: pmap_postdata
+            symbol: _pmap_data_bootstrap
+            function: _pmap_bootstrap
+            occurrence: 1
+            before: false
+          - name: pmap_pkv1
             symbol: _phystokv
-            function: _arm_vm_init
-            occurrence: 12
+            function: _pmap_bootstrap
+            occurrence: 1
+            before: false
+          - name: pmap_bzero
+            symbol: _bzero
+            function: _pmap_bootstrap
+            occurrence: 1
             before: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
