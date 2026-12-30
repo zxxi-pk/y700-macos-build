@@ -113,19 +113,19 @@ jobs:
           done
           export PATH="$W/out/stage4/bin:$W/meta/.github/tools:$CLANG_BIN:$PATH"
           python3 - <<'PATCH'
-from pathlib import Path
-p = Path("device/scripts/prepare-tb321fu-kernel.py")
-s = p.read_text()
-needle = "    parser.add_argument('--reset-delay', type=reset_delay, help='a PSCI reset this many seconds after the MMU is on; none without it')"
-assert s.count(needle) == 1
-insert = "    parser.add_argument('--reset-after', help='probe after this call')\n    parser.add_argument('--in', dest='probe_function', default='_arm_init', help='function making the call')\n"
-s = s.replace(needle, insert + needle)
-needle2 = "    options = ['--reset-delay', str(args.reset_delay)] if args.reset_delay else ['--no-reset']"
-assert s.count(needle2) == 1
-repl2 = "    options = ['--reset-after', args.reset_after, '--in', args.probe_function, '--reset-delay', str(args.reset_delay or 15)] if args.reset_after else (['--reset-delay', str(args.reset_delay)] if args.reset_delay else ['--no-reset'])"
-s = s.replace(needle2, repl2)
-p.write_text(s)
-PATCH
+          from pathlib import Path
+          p = Path("device/scripts/prepare-tb321fu-kernel.py")
+          s = p.read_text()
+          needle = "    parser.add_argument('--reset-delay', type=reset_delay, help='a PSCI reset this many seconds after the MMU is on; none without it')"
+          assert s.count(needle) == 1
+          insert = "    parser.add_argument('--reset-after', help='probe after this call')\n    parser.add_argument('--in', dest='probe_function', default='_arm_init', help='function making the call')\n"
+          s = s.replace(needle, insert + needle)
+          needle2 = "    options = ['--reset-delay', str(args.reset_delay)] if args.reset_delay else ['--no-reset']"
+          assert s.count(needle2) == 1
+          repl2 = "    options = ['--reset-after', args.reset_after, '--in', args.probe_function, '--reset-delay', str(args.reset_delay or 15)] if args.reset_after else (['--reset-delay', str(args.reset_delay)] if args.reset_delay else ['--no-reset'])"
+          s = s.replace(needle2, repl2)
+          p.write_text(s)
+          PATCH
           python3 "$W/device/scripts/prepare-tb321fu-kernel.py" "$T/kernel.macho" "$T/kernel-probe.lzma" --unixnu "$U" --uefi "$W/uefi-sheng" --kernel-arg=-v --kernel-arg vc-text=1 --kernel-arg autoreset=180 --reset-delay 15 --reset-after arm_vm_init --in _arm_init > "$T/prepare.log" 2>&1 || { cat "$T/prepare.log"; exit 1; }
           cat "$T/prepare.log"
           work=$(./unixnu status --json -D "$W/device" --os "$OS_PROFILE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["output"])')
